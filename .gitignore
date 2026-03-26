@@ -1,0 +1,48 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Data (too large for git)
+data/
+csv_google_home_dataset*/
+
+# Trained model weights (too large for git)
+results/*/models/
+server/voice_fingerprint/results/*/models/
+server/voice_fingerprint/results/*/checkpoints/
+
+# Server copy (reference only, not tracked)
+server/
+
+# Research paper PDF (available from DOI: 10.1145/3395351.3399357)
+researchpaper.pdf
+requirements.txt
+document.tex
+document.toc
+document.out
+document.log
+document.aux
+
+# Misc
+*.zip
