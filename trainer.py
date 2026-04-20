@@ -80,7 +80,6 @@ class SafeModelCheckpoint(tf.keras.callbacks.Callback):
         try:
             os.makedirs(os.path.dirname(self.weights_path), exist_ok=True)
 
-            # Atomic write: save to temp file, then rename
             tmp_weights = self.weights_path + ".tmp"
             if os.path.exists(tmp_weights):
                 os.remove(tmp_weights)
@@ -89,7 +88,6 @@ class SafeModelCheckpoint(tf.keras.callbacks.Callback):
                 os.remove(self.weights_path)
             shutil.move(tmp_weights, self.weights_path)
 
-            # Save architecture as JSON (small, fast, no HDF5)
             with open(self.arch_path, "w") as f:
                 f.write(self.model.to_json())
 
@@ -393,7 +391,7 @@ def train_single_fold(model_type, cfg, X_train, y_train, X_val, y_val,
     X_tr, y_tr = prepare_data(X_train, y_train, model_type, num_classes)
     X_v, y_v = prepare_data(X_val, y_val, model_type, num_classes)
 
-    # Try to load checkpoint if exists
+    # Try to load checkpoint
     model, initial_epoch = _load_checkpoint_if_exists(
         save_dir, model_type, fold_idx, phase="clf"
     )
@@ -402,7 +400,6 @@ def train_single_fold(model_type, cfg, X_train, y_train, X_val, y_val,
         model = build_model(model_type, cfg)
         initial_epoch = 0
     else:
-        # Recompile after loading from weights checkpoint
         model.compile(
             optimizer=get_optimizer(cfg),
             loss="categorical_crossentropy",
@@ -412,7 +409,6 @@ def train_single_fold(model_type, cfg, X_train, y_train, X_val, y_val,
 
     callbacks = []
 
-    # ModelCheckpoint: save model every epoch to prevent training loss
     if save_dir is not None:
         checkpoint_dir = os.path.join(save_dir, "checkpoints")
         os.makedirs(checkpoint_dir, exist_ok=True)
@@ -427,7 +423,6 @@ def train_single_fold(model_type, cfg, X_train, y_train, X_val, y_val,
             verbose=1,
         ))
 
-    # LR scheduling: original code only applies this when optimizer is SGD
     if cfg.get("optimizer", "").upper() == "SGD":
         callbacks.append(
             LearningRateScheduler(_lr_schedule(cfg.get("decay", 0.1)))
@@ -565,10 +560,7 @@ def train_sae_fold(cfg, X_train, y_train, X_val, y_val,
         )
         print(f"  [SAE] Resuming classifier from epoch {clf_initial_epoch}")
 
-    # Transfer encoder weights from autoencoder to classifier
-    # Original code: for l1, l2 in zip(full_model.layers[:LayNum], autoencoder.layers[:LayNum]):
-    #                    l1.set_weights(l2.get_weights())
-    # Since we use encoder as a sub-model, weights are shared automatically.
+    # Transfer encoder weights: since encoder is a sub-model, weights are shared automatically.
 
     from keras.utils import to_categorical
     y_cat = to_categorical(y_combined, num_classes=num_classes)
@@ -672,7 +664,6 @@ def run_cross_validation(model_type, cfg, X, y, n_splits=5, random_state=42,
 
         X_test, y_test = X[test_idx], y[test_idx]
 
-        # ── Check if fold already completed (check all save formats) ──
         model_dir = os.path.join(save_dir or "", "models")
         fold_name = f"{model_type}_fold{fold_num}"
         saved_path = None
@@ -737,10 +728,8 @@ def run_cross_validation(model_type, cfg, X, y, n_splits=5, random_state=42,
             model, model_type, X_test, y_test, cfg["num_classes"]
         )
 
-        # Save per-fold model
         _save_model(model, save_dir, model_type, fold_idx=fold_idx)
 
-        # Track best fold
         if acc > best_acc:
             best_acc = acc
             best_model = model
@@ -755,7 +744,6 @@ def run_cross_validation(model_type, cfg, X, y, n_splits=5, random_state=42,
     var_acc = np.var(fold_accuracies)
     print(f"\n{model_type.upper()} — Mean Accuracy: {mean_acc:.4f}  Variance: {var_acc:.6f}")
 
-    # Save best-fold model for inference
     if best_model is not None:
         _save_model(best_model, save_dir, model_type, tag="best")
         best_fold = int(np.argmax(fold_accuracies)) + 1
@@ -819,7 +807,6 @@ def run_ensemble_evaluation(configs, X, y, n_splits=5, random_state=42,
         for mt in model_types:
             cfg = configs[mt]
             dim = cfg["input_dim"]
-            # Truncate X to this model's expected input dimension
             X_tr_mt = X_train[:, :dim]
             X_v_mt = X_val[:, :dim]
             X_te_mt = X_test[:, :dim]
@@ -830,16 +817,13 @@ def run_ensemble_evaluation(configs, X, y, n_splits=5, random_state=42,
             preds_proba.append(y_proba)
             print(f"  {mt.upper()} Fold {fold_idx+1} Acc: {acc:.4f}")
 
-            # Track best-fold model per model type
             if acc > best_models[mt][1]:
                 best_models[mt] = (model, acc)
 
-        # Averaging ensemble
         ae_pred = averaging_ensemble(preds_proba)
         ae_acc = accuracy_score(y_test, ae_pred)
         results["averaging_ensemble"].append(ae_acc)
 
-        # Weighted ensemble
         we_pred = weighted_ensemble(preds_proba, ensemble_weights)
         we_acc = accuracy_score(y_test, we_pred)
         results["weighted_ensemble"].append(we_acc)

@@ -94,7 +94,6 @@ def adaptive_padding(trace_tuples, iat_dist, size_dist, rng):
                 cursor += next_iat
                 if cursor >= trace_tuples[i + 1][0]:
                     break
-                # Insert dummy packet
                 dummy_size = sample_iat(size_edges, size_probs, rng)
                 dummy_dir = rng.choice([-1.0, 1.0])
                 padded.append((cursor, abs(dummy_size), dummy_dir, True))

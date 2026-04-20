@@ -45,7 +45,7 @@ def load_trace(filepath):
     sizes = []
     with open(filepath, "r", newline="") as f:
         reader = csv.reader(f)
-        next(reader, None)  # skip header row
+        next(reader, None)
         for row in reader:
             if len(row) < 3:
                 continue
@@ -81,7 +81,6 @@ def load_dataset(data_dir, traffic_mode="both"):
     labels : np.ndarray
         Integer class labels (0-indexed, sorted alphabetically by command).
     """
-    # ── First pass: collect all (filepath, question_name) pairs ──────────
     file_entries = []
     folders = sorted(
         [d for d in os.listdir(data_dir) if os.path.isdir(os.path.join(data_dir, d))],
@@ -93,7 +92,7 @@ def load_dataset(data_dir, traffic_mode="both"):
             fpath = os.path.join(folder_path, fname)
             if not os.path.isfile(fpath):
                 continue
-            # Support multiple separator patterns: _??_, _Q___Q__Q__, __Q__Q__
+            # Support multiple separator patterns
             # (Windows filesystem sanitizes '?' to 'Q' variants)
             if "_Q___Q__Q__" in fname:
                 question = fname.split("_Q___Q__Q__")[0]
@@ -102,15 +101,12 @@ def load_dataset(data_dir, traffic_mode="both"):
             elif "_??_" in fname:
                 question = fname.split("_??_")[0]
             else:
-                # Fallback: remove trailing numbers and .csv
                 question = fname.rsplit("_", 1)[0].replace(".csv", "")
             file_entries.append((fpath, question))
 
-    # ── Build a stable sorted label map (alphabetical) ───────────────────
     unique_questions = sorted(set(q for _, q in file_entries))
     label_map = {q: i for i, q in enumerate(unique_questions)}
 
-    # ── Second pass: load traces ──────────────────────────────────────────
     traces, labels = [], []
     for fpath, question in file_entries:
         trace = load_trace(fpath)
@@ -216,10 +212,6 @@ def get_kfold_splits(X, y, n_splits=5, random_state=42):
         train_val_idx, test_idx = train_test_split(
             all_idx, test_size=0.2, shuffle=True, random_state=i + 44
         )
-        # Further split 80% into train (80%) and val (20%) → 64% / 16%
-        # Original code uses validation_split=0.2 in model.fit(),
-        # which takes the LAST 20% of training data (after shuffle).
-        # We split explicitly to match.
         train_idx, val_idx = train_test_split(
             train_val_idx, test_size=0.2, shuffle=True, random_state=random_state
         )

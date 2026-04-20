@@ -32,12 +32,6 @@ from trainer import run_cross_validation
 
 # ── Voice command categories (Amazon Echo, Table 1 / Table 5) ────
 
-# Categories from the paper (Section 5):
-#   Single response: response is always the same
-#   Time-sensitive: response changes over time
-#   Multiple response: multiple possible responses
-# We tag commands based on the paper's description.
-
 SINGLE_RESPONSE_COMMANDS = {
     "How deep is the Indian Ocean?",
     "How do you spell appreciate?",
@@ -110,9 +104,6 @@ TIME_SENSITIVE_COMMANDS = {
     "Will it rain tomorrow?",
 }
 
-# Multiple response = everything else (34% of 100 classes)
-# We don't enumerate them — they're the complement.
-
 
 def get_command_category(command_name):
     """Return category for a voice command name."""
@@ -151,10 +142,7 @@ def run_per_category_analysis(data_dir, output_dir="results",
 
     traces, labels = load_dataset(data_dir, traffic_mode=traffic_mode)
 
-    # We need to map labels back to command names to categorize them.
-    # Re-do the label extraction to get command names.
     from utils.data_utils import load_dataset as _load
-    # Get the unique label names
     import csv
     file_entries = []
     folders = sorted(
@@ -172,7 +160,6 @@ def run_per_category_analysis(data_dir, output_dir="results",
     unique_questions = sorted(set(file_entries))
     label_to_name = {i: q for i, q in enumerate(unique_questions)}
 
-    # Categorize classes
     category_classes = {"single": [], "time_sensitive": [], "multiple": []}
     for cls_id, name in label_to_name.items():
         cat = get_command_category(name)
@@ -186,12 +173,10 @@ def run_per_category_analysis(data_dir, output_dir="results",
     for cat_name, class_ids in category_classes.items():
         if not class_ids:
             continue
-        # Filter traces belonging to this category
         mask = np.isin(labels, class_ids)
         cat_traces = [t for t, m in zip(traces, mask) if m]
         cat_labels_orig = labels[mask]
 
-        # Re-index labels to 0..N-1
         unique_cat = sorted(set(cat_labels_orig))
         remap = {old: new for new, old in enumerate(unique_cat)}
         cat_labels = np.array([remap[l] for l in cat_labels_orig])
@@ -233,7 +218,7 @@ def run_per_category_analysis(data_dir, output_dir="results",
             r = results[cat_name]
             print(f"  {cat_name:<18} {r.get('cnn',0):>7.2%} {r.get('lstm',0):>7.2%} {r.get('sae',0):>7.2%}")
 
-    # Save to JSON for plotting
+    # Save to JSON
     json_path = os.path.join(output_dir, "table5_per_category.json")
     with open(json_path, "w") as f:
         json.dump(results, f, indent=2)
@@ -269,10 +254,8 @@ def run_data_size_impact(data_dir, output_dir="results",
     print(f"  FIGURE 5: Data Size Impact ({traffic_mode} traffic, {fmt} format)")
     print(f"{'='*70}\n")
 
-    # Load full dataset
     all_traces, all_labels = load_dataset(data_dir, traffic_mode=traffic_mode)
 
-    # Group by class
     rng = np.random.RandomState(RANDOM_SEED)
     class_buckets = {}
     for tr, lb in zip(all_traces, all_labels):
@@ -283,7 +266,6 @@ def run_data_size_impact(data_dir, output_dir="results",
     for n_per_class in sizes:
         print(f"\n--- Traces per class: {n_per_class} ---")
 
-        # Sample subset
         sub_traces, sub_labels = [], []
         for cls in sorted(class_buckets.keys()):
             trs = class_buckets[cls]
@@ -327,7 +309,6 @@ def run_data_size_impact(data_dir, output_dir="results",
     plt.close()
     print(f"\n[*] Figure 5 saved to {plot_path}")
 
-    # Save data to JSON for plot_results.py
     save_data = {"sizes": sizes}
     for m in models:
         save_data[m] = results[m]
@@ -351,7 +332,6 @@ def plot_heatmaps(data_dir, output_dir="results",
     os.makedirs(output_dir, exist_ok=True)
 
     if commands is None:
-        # Paper uses these 4 commands in Figure 4
         commands = [
             "What is my sports update?",
             "What is the date tomorrow?",
@@ -359,7 +339,6 @@ def plot_heatmaps(data_dir, output_dir="results",
             "What is the price of bitcoin?",
         ]
 
-    # Load full dataset to find matching traces
     from defense.defense_pipeline import load_raw_dataset
     raw_traces, label_strs, _ = load_raw_dataset(data_dir)
 
@@ -368,7 +347,6 @@ def plot_heatmaps(data_dir, output_dir="results",
         axes = [axes]
 
     for ax, cmd in zip(axes, commands):
-        # Find traces matching this command (normalize underscores)
         cmd_normalized = cmd.replace(" ", "_").replace("?", "?")
         matching = []
         for trace, label in zip(raw_traces, label_strs):
@@ -382,14 +360,12 @@ def plot_heatmaps(data_dir, output_dir="results",
             ax.set_title(f"{cmd} (no traces found)")
             continue
 
-        # Build heatmap matrix
         max_len = max(len(t) for t in matching[:n_traces])
         heatmap = np.zeros((min(n_traces, len(matching)), max_len))
         for i, trace in enumerate(matching[:n_traces]):
             for j, (t, sz, d) in enumerate(trace):
-                heatmap[i, j] = sz * d  # positive=outgoing, negative=incoming
+                heatmap[i, j] = sz * d
 
-        # Custom colormap: red for outgoing, blue for incoming
         vmax = max(abs(heatmap.min()), abs(heatmap.max())) or 1
         im = ax.imshow(heatmap, aspect="auto", cmap="RdBu_r",
                        vmin=-vmax, vmax=vmax, interpolation="nearest")
@@ -446,7 +422,6 @@ def run_defense_evaluation(data_dir, output_dir="results",
     for eps in epsilons:
         print(f"\n--- Epsilon = {eps} ---")
 
-        # Generate obfuscated dataset
         obf_traces, obf_labels, stats = generate_obfuscated_dataset(
             data_dir, epsilon=eps, traffic_mode=traffic_mode
         )
@@ -455,7 +430,6 @@ def run_defense_evaluation(data_dir, output_dir="results",
             cfg = configs_all[model_type]
             input_dim = cfg["input_dim"]
 
-            # Prepare original data
             if fmt == "numeric":
                 X_orig = traces_to_numeric(orig_traces, input_dim)
                 X_obf = traces_to_numeric(obf_traces, input_dim)
@@ -466,7 +440,6 @@ def run_defense_evaluation(data_dir, output_dir="results",
             X_orig = normalize_features(X_orig, method="standard")
             X_obf = normalize_features(X_obf, method="standard")
 
-            # Case 2: Train & test on obfuscated (adaptive attacker)
             accs2, _, _ = run_cross_validation(
                 model_type, cfg, X_obf, obf_labels,
                 n_splits=NUM_FOLDS, random_state=RANDOM_SEED,
@@ -483,7 +456,6 @@ def run_defense_evaluation(data_dir, output_dir="results",
     print(f"  {'Method':<8} {'No Defense':>12} {'Case 2 (obf→obf)':>18}")
     print(f"  {'-'*40}")
     for model_type in models:
-        # Run no-defense baseline if not already done
         nd = "N/A"
         c2 = f"{results_case2[model_type].get(epsilons[0], 0):.2%}"
         print(f"  {model_type.upper():<8} {nd:>12} {c2:>18}")

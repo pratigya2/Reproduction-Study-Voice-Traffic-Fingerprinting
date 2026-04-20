@@ -108,13 +108,11 @@ def plot_training_curves(results_dir, output_dir=None):
         print(f"  [!] No histories directory found at {hist_dir}")
         return
 
-    # Discover model types from history files
     hist_files = sorted(glob.glob(os.path.join(hist_dir, "*_clf.json")))
     if not hist_files:
         print(f"  [!] No training history files found in {hist_dir}")
         return
 
-    # Group by model type
     model_histories = {}
     for fpath in hist_files:
         fname = os.path.basename(fpath)
@@ -126,7 +124,6 @@ def plot_training_curves(results_dir, output_dir=None):
         with open(fpath, "r") as f:
             model_histories[model_type][fold] = json.load(f)
 
-    # Also discover SAE autoencoder histories
     ae_hist_files = sorted(glob.glob(os.path.join(hist_dir, "*_ae.json")))
     ae_histories = {}
     for fpath in ae_hist_files:
@@ -308,7 +305,6 @@ def plot_accuracy_tables(results_base="results", output_dir=None):
         print("  [!] No experiment results found to plot tables.")
         return
 
-    # Create one bar chart per experiment
     for exp_name, our_results in experiments.items():
         targets = PAPER_TARGETS.get(exp_name, {})
         label = targets.get("label", exp_name)
@@ -336,7 +332,6 @@ def plot_accuracy_tables(results_base="results", output_dir=None):
         ax.grid(True, alpha=0.2, axis="y")
         ax.set_ylim(0, 105)
 
-        # Add value labels on bars
         for bar in bars1:
             h = bar.get_height()
             ax.annotate(f'{h:.1f}%', xy=(bar.get_x() + bar.get_width() / 2, h),
@@ -360,7 +355,6 @@ def plot_accuracy_tables(results_base="results", output_dir=None):
     fig, ax = plt.subplots(figsize=(14, 6))
     ax.axis("off")
 
-    # Build table data
     all_models = ["cnn", "lstm", "sae", "weighted_ensemble"]
     headers = ["Experiment"] + [m.upper() for m in all_models]
     table_data = []
@@ -385,7 +379,6 @@ def plot_accuracy_tables(results_base="results", output_dir=None):
         table.auto_set_font_size(False)
         table.set_fontsize(8)
         table.scale(1.0, 2.0)
-        # Color header
         for j in range(len(headers)):
             table[0, j].set_facecolor("#E3F2FD")
             table[0, j].set_text_props(weight="bold")
@@ -408,7 +401,6 @@ def plot_heatmaps(data_dir, output_dir="results/plots",
     os.makedirs(output_dir, exist_ok=True)
 
     if commands is None:
-        # Paper uses these 4 time-sensitive commands
         commands = [
             "What is my sports update?",
             "What is the date tomorrow?",

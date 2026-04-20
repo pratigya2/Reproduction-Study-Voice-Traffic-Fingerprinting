@@ -31,11 +31,8 @@ import os
 import sys
 import numpy as np
 
-# Ensure project root is on path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-# ── GPU memory management ─────────────────────────────────
-# Enable memory growth so TF doesn't pre-allocate the entire GPU.
 import tensorflow as tf
 gpus = tf.config.list_physical_devices("GPU")
 if gpus:
@@ -165,14 +162,11 @@ def main():
         print("\n[*] Using SYNTHETIC data for pipeline testing")
         traces, labels = generate_synthetic_dataset(
             num_classes=args.num_classes,
-            traces_per_class=min(args.traces_per_class, 200),  # smaller for speed
+            traces_per_class=min(args.traces_per_class, 200),
             max_len=configs["cnn"]["input_dim"],
             seed=RANDOM_SEED,
         )
     elif args.open_world:
-        # Open-world uses INCOMING traffic only (paper Section 6.3).
-        # Monitored = closed-world classes (capped at monitored_per_class traces each).
-        # Unmonitored = open-world classes (all valid traces).
         ow_traffic = "incoming"
         print(f"\n[*] Open-world setup  (traffic=incoming, as per paper Section 6.3)")
         print(f"    Monitored (closed-world): {args.closed_world_dir}")
@@ -195,11 +189,6 @@ def main():
 
         # Binary labels: 1 = monitored, 0 = unmonitored
         traces = cw_traces_limited + ow_traces
-        labels = np.array([1] * len(cw_traces_limited) + [0] * len(ow_traces))
-        print(f"    Monitored traces: {len(cw_traces_limited)} | Unmonitored traces: {len(ow_traces)}")
-
-        # Override traffic for config selection
-        args.traffic = ow_traffic
     else:
         print(f"\n[*] Loading closed-world dataset from: {args.closed_world_dir}")
         print(f"    Traffic mode: {args.traffic}")
@@ -214,8 +203,6 @@ def main():
         print(f"    [!] Auto-detected {actual_num_classes} classes (config default was {args.num_classes})")
 
     # ── Determine normalization method ─────────────────────────
-    # Original code: numeric format uses preprocessing.scale() (StandardScaler)
-    # Binary format is NOT normalized in the original code.
     if args.format == "numeric":
         norm_method = "standard"
     else:
@@ -274,25 +261,19 @@ def main():
         return
 
     # ── Convert to feature matrix ──────────────────────────
-    # Use the max input_dim across models for a common representation.
-    # Each model will get data truncated/padded to its own input_dim.
     if args.format == "numeric":
         print("[*] Using NUMERIC format (StandardScaler normalization)")
     else:
         print("[*] Using BINARY format (no normalization)")
 
-    # For open-world, re-fetch configs with the (possibly overridden) traffic mode.
     if args.open_world:
-        configs = get_configs(args.traffic)  # re-fetch after possible traffic override
+        configs = get_configs(args.traffic)
         for cfg in configs.values():
             cfg["num_classes"] = 2
 
     # ── Run models ─────────────────────────────────────────
 
     if args.model == "ensemble":
-        # Ensemble needs all three models with potentially different input dims.
-        # Build X with the maximum input_dim across all three models so each
-        # can truncate to its own dim inside run_ensemble_evaluation.
         max_dim = max(cfg["input_dim"] for cfg in configs.values())
         if args.format == "numeric":
             X_all = traces_to_numeric(traces, max_dim)
@@ -310,7 +291,6 @@ def main():
         )
 
     elif args.model == "all":
-        # Run each model independently
         for model_type in ["cnn", "lstm", "sae"]:
             cfg = configs[model_type]
             input_dim = cfg["input_dim"]
@@ -339,7 +319,6 @@ def main():
                 print_classification_report(y_true, y_pred, cfg["num_classes"])
 
     else:
-        # Single model
         model_type = args.model
         cfg = configs[model_type]
         input_dim = cfg["input_dim"]

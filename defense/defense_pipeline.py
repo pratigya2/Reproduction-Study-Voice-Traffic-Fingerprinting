@@ -35,7 +35,7 @@ def load_raw_trace(filepath):
     tuples = []
     with open(filepath, "r", newline="") as f:
         reader = csv.reader(f)
-        next(reader, None)  # skip header
+        next(reader, None)
         for row in reader:
             if len(row) < 3:
                 continue
@@ -124,31 +124,24 @@ def apply_defense(raw_traces, epsilon=0.005, sensitivity=1500.0, seed=42):
         original_bytes = sum(abs(p[1]) for p in trace)
         original_count = len(trace)
 
-        # Step 1: Adaptive padding (insert dummy packets)
         padded = adaptive_padding(trace, iat_dist, size_dist, rng)
 
-        # Step 2: Extend to next power of 2
         padded = extend_to_power_of_two(padded, iat_dist, size_dist, rng)
 
-        # Convert padded back to (time, size, direction) format
         padded_plain = [(p[0], p[1], p[2]) for p in padded]
 
-        # Step 3: d*-privacy noise on packet sizes
         obf, latencies = obfuscate_trace(
             padded_plain, epsilon, sensitivity, rng
         )
 
-        # Convert to signed packet sizes
         signed = [sz * d for (_, sz, d) in obf]
         obfuscated_traces.append(signed)
 
-        # Stats
         obf_bytes = sum(abs(s) for s in signed)
         overhead = obf_bytes - original_bytes
         all_bandwidth_overhead.append(overhead / 1024.0)  # KB
         all_latency.append(latencies)
 
-    # Aggregate stats
     flat_latency = [l for lats in all_latency for l in lats]
     stats = {
         "mean_latency_per_packet_ms": np.mean(flat_latency) if flat_latency else 0,
@@ -192,11 +185,9 @@ def generate_obfuscated_dataset(data_dir, epsilon=0.005, traffic_mode="both",
     print(f"[Defense] Applying defense (epsilon={epsilon})...")
     obfuscated, stats = apply_defense(raw_traces, epsilon, sensitivity, seed)
 
-    # Filter by traffic mode
     if traffic_mode == "incoming":
         obfuscated = [[p for p in trace if p < 0] for trace in obfuscated]
 
-    # Build label map
     unique_labels = sorted(set(label_strs))
     label_map = {q: i for i, q in enumerate(unique_labels)}
     labels = np.array([label_map[q] for q in label_strs])

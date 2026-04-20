@@ -111,11 +111,9 @@ def obfuscate_trace(trace_tuples, epsilon, sensitivity=1500.0, rng=None):
     for pkt in trace_tuples:
         t, sz, d = pkt[0], abs(pkt[1]), pkt[2]
 
-        # Add buffered data to current packet
         effective_size = sz + buffer_queue
         buffer_queue = 0.0
 
-        # Apply d*-privacy noise
         noise = d_star_privacy_noise(epsilon, sensitivity, rng)
         new_size = effective_size + noise
 
@@ -123,8 +121,7 @@ def obfuscate_trace(trace_tuples, epsilon, sensitivity=1500.0, rng=None):
         if new_size < 1:
             buffer_queue = abs(new_size) + 1
             new_size = 1.0
-            # Latency: time until buffer is cleared (approximated)
-            latency = buffer_queue * 0.001  # rough ms estimate
+            latency = buffer_queue * 0.001
         else:
             new_size = max(1.0, new_size)
 

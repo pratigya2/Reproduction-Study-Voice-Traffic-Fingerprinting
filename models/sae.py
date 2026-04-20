@@ -30,7 +30,6 @@ def _build_encoder_layers(x, cfg):
         x = Dense(units, activation=act,
                   kernel_initializer="glorot_normal")(x)
         x = BatchNormalization()(x)
-        # Dropout after first N-1 layers (not the code/bottleneck layer)
         if i < len(enc_sizes) - 1 and i < len(dropouts):
             x = Dropout(dropouts[i])(x)
 
@@ -43,7 +42,6 @@ def _build_decoder_layers(x, cfg):
     activations = cfg.get("sae_activations", ["elu"] * len(enc_sizes))
     dropouts = cfg.get("dropout", [0.0] * (len(enc_sizes) - 1))
 
-    # Walk backwards through encoder layers 3, 2, 1, 0 (skip code layer)
     for i in range(len(enc_sizes) - 2, -1, -1):
         if i < len(dropouts):
             x = Dropout(dropouts[i])(x)
@@ -52,7 +50,6 @@ def _build_decoder_layers(x, cfg):
                   kernel_initializer="glorot_normal")(x)
         x = BatchNormalization()(x)
 
-    # Reconstruction output
     z_act = cfg.get("decoder_output_activation", "elu")
     x = Dense(cfg["input_dim"], activation=z_act,
               kernel_initializer="glorot_normal", dtype="float32")(x)
@@ -69,12 +66,10 @@ def build_autoencoder(cfg):
     autoencoder : Model  — for reconstruction pre-training
     encoder     : Model  — to reuse in the classifier
     """
-    # Build encoder as a standalone model
     enc_input = Input(shape=(cfg["input_dim"],))
     encoded = _build_encoder_layers(enc_input, cfg)
     encoder = Model(enc_input, encoded, name="encoder")
 
-    # Build autoencoder: encoder (as sub-model) + decoder
     ae_input = Input(shape=(cfg["input_dim"],))
     ae_encoded = encoder(ae_input)
     ae_decoded = _build_decoder_layers(ae_encoded, cfg)

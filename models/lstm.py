@@ -32,11 +32,9 @@ def build_lstm(cfg):
 
     model.add(InputLayer(input_shape=(cfg["input_dim"], 1)))
 
-    # Stacked LSTM layers — return_sequences=True for all but the last
     for i in range(num_lstm):
         dropout_rate = cfg["dropout"][min(i, len(cfg["dropout"]) - 1)]
 
-        # Only the last LSTM should output a single vector (return_sequences=False)
         is_last_lstm = (i == num_lstm - 1)
 
         model.add(KerasLSTM(
@@ -44,12 +42,10 @@ def build_lstm(cfg):
             activation=activations[min(i, len(activations) - 1)],
             recurrent_activation=cfg.get("recurrent_activation", "sigmoid"),
             return_sequences=(not is_last_lstm),
-            # dropout parameter removed to enable cuDNN acceleration
             kernel_initializer="glorot_normal",
         ))
-        model.add(Dropout(dropout_rate))  # Use separate Dropout layer instead
+        model.add(Dropout(dropout_rate))
 
-    # No Flatten needed — final LSTM outputs 2-D (batch, units) directly
     model.add(Dense(cfg["dense_size"],
                     activation=cfg.get("dense_activation", "selu"),
                     kernel_initializer="glorot_normal"))

@@ -28,7 +28,6 @@ def build_cnn(cfg):
 
     model.add(InputLayer(input_shape=(cfg["input_dim"], 1)))
 
-    # 4 convolutional blocks: Conv → BN → MaxPool → Dropout (first 3 only)
     for i in range(4):
         kwargs = {
             "filters": cfg["conv_filters"][i],
@@ -41,14 +40,11 @@ def build_cnn(cfg):
         model.add(Conv1D(**kwargs))
         model.add(BatchNormalization())
         model.add(MaxPooling1D(pool_size=cfg["pool_sizes"][i]))
-        # Dropout between conv blocks only (not after the 4th)
         if i < 3:
             model.add(Dropout(cfg["dropout"][i]))
 
-    # Global Average Pooling
     model.add(GlobalAveragePooling1D())
 
-    # Dense block: Dense1 → BN → Dense2 → BN → Softmax
     model.add(Dense(cfg["dense_size"],
                     activation=cfg.get("dense_activation", "selu"),
                     kernel_initializer="glorot_normal"))

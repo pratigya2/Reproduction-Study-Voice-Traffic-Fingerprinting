@@ -94,7 +94,6 @@ def load_input_traces(input_file=None, input_dir=None, traffic_mode="both"):
             f for f in os.listdir(input_dir) if f.endswith(".csv")
         )
         if not csv_files:
-            # Check subdirectories (class folders)
             for sub in sorted(os.listdir(input_dir)):
                 sub_path = os.path.join(input_dir, sub)
                 if os.path.isdir(sub_path):
@@ -284,7 +283,7 @@ def main():
 
     norm_method = "standard" if args.format == "numeric" else None
 
-    # ── Load label map ────────────────────────────────────
+
     label_map = None
     if args.label_map:
         if args.label_map.endswith(".json"):
@@ -294,7 +293,6 @@ def main():
         elif os.path.isdir(args.label_map):
             label_map = load_label_map(args.label_map)
 
-    # ── Load traces ───────────────────────────────────────
     print(f"[*] Loading traces (traffic={args.traffic}, format={args.format})...")
     traces, filenames = load_input_traces(
         input_file=args.input_file,
@@ -307,13 +305,12 @@ def main():
         print("[!] No traces found. Check your input path.")
         return
 
-    # ── Single model inference ────────────────────────────
+
     if not args.ensemble:
         model_type = args.model_type or detect_model_type(args.model_path)
         print(f"[*] Loading model: {args.model_path}  (type={model_type})")
         model = keras.models.load_model(args.model_path)
 
-        # Auto-detect input_dim from model
         if args.input_dim is None:
             input_shape = model.input_shape
             if isinstance(input_shape, list):
